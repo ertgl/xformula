@@ -1,7 +1,6 @@
-from collections import deque
 from enum import IntEnum
-from itertools import zip_longest
-from typing import Any, Callable, Iterable, Literal, Optional, TypeVar, overload
+from itertools import islice, tee, zip_longest
+from typing import Any, Iterable, Literal, Optional, TypeVar, overload
 
 from xformula.arch.enumeration.iota import Iota
 
@@ -15,9 +14,6 @@ S = TypeVar("S")
 T = TypeVar("T")
 
 V = TypeVar("V", bound=Optional[Any])
-
-X = TypeVar("X")
-
 
 __xf__zip_separator_placement_iota__ = Iota()
 
@@ -163,58 +159,14 @@ class Zip:
         ):
             raise TypeError(f"invalid separator placement: {separator_placement!r}")
 
-        iterator = iter(iterable)
-
-        separator_channel: deque[S] = deque()
-        element_channel: deque[T] = deque()
-
-        def filter_channel(
-            channel: deque[X],
-            is_separator: Callable[[int], bool],
-        ) -> Iterable[X]:
-            nonlocal separator_channel
-            nonlocal element_channel
-
-            i = 0
-            while True:
-                if not channel:
-                    try:
-                        x = next(iterator)
-                    except StopIteration:
-                        return
-
-                    if is_separator(i):
-                        separator_channel.append(x)
-                    else:
-                        element_channel.append(x)
-
-                if channel:
-                    yield channel.popleft()
-                i += 1
-
+        first, second = tee(iterable)
+        even = islice(first, 0, None, 2)
+        odd = islice(second, 1, None, 2)
         if separator_placement == cls.SeparatorPlacement.LEFT:
-            return (
-                filter_channel(
-                    separator_channel,
-                    lambda j: j % 2 == 0,
-                ),
-                filter_channel(
-                    element_channel,
-                    lambda j: j % 2 != 0,
-                ),
-            )
+            return even, odd
 
         elif separator_placement == cls.SeparatorPlacement.RIGHT:
-            return (
-                filter_channel(
-                    separator_channel,
-                    lambda j: j % 2 != 0,
-                ),
-                filter_channel(
-                    element_channel,
-                    lambda j: j % 2 == 0,
-                ),
-            )
+            return odd, even
 
         else:
             raise NotImplementedError(
